@@ -539,7 +539,7 @@ cargo test --workspace --tests
 ```powershell
 cargo run -- --help
 cargo run -- render --help
-  cargo run -- compare --help
+cargo run -- compare --help
 ```
 
 **Completion criteria:** A contributor can discover and run each supported path
