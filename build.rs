@@ -8,7 +8,9 @@ fn main() {
     add_build_script_inputs();
     add_exe_resources();
     add_vulkan_shader();
+    add_demo_vulkan_shader();
     add_directx_shader();
+    add_demo_directx_shader();
     add_git_metadata();
     add_build_timestamp();
 }
@@ -19,7 +21,9 @@ fn add_build_script_inputs() {
     println!("cargo:rerun-if-changed=Cargo.toml");
     println!("cargo:rerun-if-changed=src");
     println!("cargo:rerun-if-changed=shaders/gpu_slug.wgsl");
+    println!("cargo:rerun-if-changed=shaders/demo_slug.wgsl");
     println!("cargo:rerun-if-changed=shaders/directx_slug.hlsl");
+    println!("cargo:rerun-if-changed=shaders/demo_slug.hlsl");
     println!("cargo:rerun-if-env-changed=TEAMY_FXC_PATH");
 }
 
@@ -51,6 +55,39 @@ fn add_directx_shader() {
         &fxc_path,
         Path::new("shaders/directx_slug.hlsl"),
         &PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR")).join("directx_slug_cs.cso"),
+    );
+}
+
+/// Compile the Windows demo compute shader. Unlike the offscreen shader, this
+/// writes a GPU texture that is copied directly to the swapchain without a
+/// CPU readback or GDI presentation step.
+fn add_demo_directx_shader() {
+    if !cfg!(windows) || std::env::var_os("CARGO_FEATURE_DIRECTX").is_none() {
+        return;
+    }
+    let fxc_path = std::env::var_os("TEAMY_FXC_PATH")
+        .map(PathBuf::from)
+        .filter(|path| path.exists())
+        .or_else(|| {
+            let kit_bin = PathBuf::from(r"C:\Program Files (x86)\Windows Kits\10\bin");
+            let mut versions = std::fs::read_dir(kit_bin)
+                .ok()?
+                .flatten()
+                .filter_map(|entry| {
+                    let path = entry.path().join("x64").join("fxc.exe");
+                    path.exists().then_some(path)
+                })
+                .collect::<Vec<_>>();
+            versions.sort();
+            versions.pop()
+        })
+        .unwrap_or_else(|| {
+            panic!("failed to locate fxc.exe; set TEAMY_FXC_PATH to compile the DirectX feature")
+        });
+    compile_directx_shader(
+        &fxc_path,
+        Path::new("shaders/demo_slug.hlsl"),
+        &PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR")).join("demo_slug_cs.cso"),
     );
 }
 
@@ -171,6 +208,68 @@ fn add_vulkan_shader() {
     let output =
         PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR")).join("gpu_slug_shader.rs");
     fs::write(output, generated).expect("write generated Slug SPIR-V");
+}
+
+/// Compile the GPU demo compute shader to SPIR-V and emit its frozen module.
+fn add_demo_vulkan_shader() {
+    use std::fmt::Write as _;
+    use std::fs;
+
+    const SHADER_PATH: &str = "shaders/demo_slug.wgsl";
+    const ENTRY_POINT: &str = "demo_slug_main";
+    let source = fs::read_to_string(SHADER_PATH).expect("read demo Slug WGSL source");
+    let module = naga::front::wgsl::parse_str(&source)
+        .unwrap_or_else(|error| panic!("parse demo Slug WGSL: {error}"));
+    let entry = module
+        .entry_points
+        .iter()
+        .find(|entry| entry.name == ENTRY_POINT && entry.stage == naga::ShaderStage::Compute)
+        .unwrap_or_else(|| panic!("demo WGSL must expose compute entry point {ENTRY_POINT}"));
+    assert_eq!(
+        entry.workgroup_size,
+        [8, 8, 1],
+        "demo WGSL workgroup ABI changed"
+    );
+    let mut validator = naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::empty(),
+    );
+    let info = validator
+        .validate(&module)
+        .unwrap_or_else(|error| panic!("validate demo Slug WGSL: {error}"));
+    let options = naga::back::spv::Options {
+        lang_version: (1, 0),
+        flags: naga::back::spv::WriterFlags::empty(),
+        ..naga::back::spv::Options::default()
+    };
+    let pipeline = naga::back::spv::PipelineOptions {
+        shader_stage: naga::ShaderStage::Compute,
+        entry_point: ENTRY_POINT.to_owned(),
+    };
+    let words = naga::back::spv::write_vec(&module, &info, &options, Some(&pipeline))
+        .unwrap_or_else(|error| panic!("emit demo Slug SPIR-V: {error}"));
+    assert_eq!(
+        words.first().copied(),
+        Some(0x0723_0203),
+        "invalid demo SPIR-V magic"
+    );
+    let mut generated = String::new();
+    writeln!(
+        generated,
+        "pub(crate) const DEMO_SLUG_SHADER_WORDS: &[u32] = &["
+    )
+    .expect("write demo shader header");
+    for chunk in words.chunks(8) {
+        generated.push_str("    ");
+        for word in chunk {
+            write!(generated, "{}, ", readable_hex_u32(*word)).expect("write demo shader word");
+        }
+        generated.push('\n');
+    }
+    generated.push_str("];\n");
+    let output =
+        PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR")).join("demo_slug_shader.rs");
+    fs::write(output, generated).expect("write generated demo Slug SPIR-V");
 }
 
 fn fnv1a64(bytes: &[u8]) -> u64 {

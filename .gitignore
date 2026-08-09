@@ -1,4 +1,5 @@
 /target
 /tracy/
+/artifacts/
 ignore
 *.tracy

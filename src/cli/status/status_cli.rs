@@ -28,7 +28,7 @@ impl StatusArgs {
         Ok(CliOutput::facet(StatusReport {
             project: "Teamy-Slug",
             algorithm: "Slug analytic outline coverage",
-            cpu_reference: "fontdue comparison tests",
+            cpu_reference: "fontdue oracle plus GPU self-test",
             vulkan_backend: "ash/Vulkan compute demonstration",
             directx_backend: "Direct3D 12 compute demonstration",
         }))

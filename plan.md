@@ -2,8 +2,8 @@
 
 **Plan status:** Complete
 **Primary implementation root:** `G:\Programming\Repos\Teamy-Slug`
-**Last updated:** 2026-08-06
-**Intent audit:** Passed 2026-08-06 against the current user request and the requested repository/skill sources.
+**Last updated:** 2026-08-08
+**Intent audit:** Passed 2026-08-07 against the original request, the follow-up interactive-demo request, the repaint/initial-frame/glyph-fidelity feedback, and the requested repository/skill sources.
 
 ## How to update this plan
 
@@ -30,6 +30,14 @@ they affect; do not append a detached chronological work log.
 | U7 | The project is MPL-2.0. | Set package/repository metadata and license notices to MPL-2.0 while retaining required third-party notices for Slug and the embedded font. | — |
 | U8 | Check `skills\.github\skills\resumable-implementation-plans\SKILL.md`. | Maintain this living plan, its evidence ledger, and the three-pass intent audit. | — |
 | U9 | Check out `G:\Programming\Repos\teamy-rust-cli`. | Use its initializer/quality-gate conventions for the new CLI, then remove template-only identity and command surfaces before feature work. | — |
+| U10 | Add a `demo` subcommand that opens both DirectX and Vulkan views. | Add an interactive Windows demo entrypoint that initializes both tested GPU Slug backends and opens one view per backend. | — |
+| U11 | Show a simple 3D wall with Slug-rendered text and allow camera movement with right mouse and WASD. | Add a shared camera, perspective wall compositor, backend-generated `SLUG` texture, right-button look, WASD movement, and documented extra movement keys. | — |
+| U12 | Keep both demo windows repainting while unfocused and show the first frame immediately. | Present both views from the demo timer instead of relying only on focus-sensitive redraw requests. | — |
+| U13 | Remove the visible glyph striations in the demo. | Stabilize degenerate-quadratic root solving in the CPU oracle and both GPU shaders, with demo-sized `L`/`G` backend fixtures. | — |
+| U14 | Add an FPS counter and fix the lag in the interactive demo. | Add a visible FPS/total-frame-time HUD, cache static wall scenes, reuse frame/presentation buffers, and avoid per-pixel camera-basis recomputation. | — |
+| U15 | Preserve shader-quality glyph rendering instead of a pixelated wall texture. | Render the Slug glyph source at 2× demo resolution and use bilinear coverage sampling for the perspective wall. | — |
+| U16 | The demo must use proper GPU rendering and must not be a slow CPU raster/GDI compositor. | Present both windows through native GPU swapchains; retain Slug curve/band buffers on the GPU and evaluate analytic coverage in a swapchain-resolution compute pass. | Supersedes U14/U15’s CPU wall compositor and texture-sampling implementation. |
+| U17 | The faster demo must be verified by a real GPU-vs-fontdue harness, using the self-test history from Teamy-Studio. | Share fixed fixtures and tolerances between cargo integration tests and a runtime `self-test`; render with the actual offscreen Vulkan/D3D12 compute paths and compare readbacks directly to fontdue. | — |
 
 ## Guidance traceability
 
@@ -44,13 +52,23 @@ they affect; do not append a detached chronological work log.
 | U7 | Confirmed constraints; Phase 1 and Phase 6 | MPL-2.0 metadata/license plus Slug/OFL notices |
 | U8 | This plan and intent audit evidence | This file |
 | U9 | Phase 1 and repository workflow | Scaffold command and cleanup validation |
+| U10 | Phase 7; acceptance matrix; README | `demo --help`, feature build, and bounded runtime smoke passed |
+| U11 | Phase 7; demo controls; completion criteria | Camera unit tests and documented controls passed |
+| U12 | Phase 8; acceptance matrix | Timer-driven redraw/presentation for both windows; bounded demo startup passed |
+| U13 | Phase 8; backend correctness and contract fixtures | Vulkan and DirectX `L`/`G` demo-sized comparisons passed; the affected contract golden was refreshed |
+| U14 | Phase 9; acceptance matrix | HUD code, cached scene/frame buffers, basis optimization, full tests, and bounded startup passed |
+| U15 | Phase 9; interactive texture path | 320×384/352px Slug source glyphs and bilinear wall sampling are active in both backend windows |
+| U16 | Phase 10; GPU presentation path | Both demo panes use native Vulkan/D3D12 swapchains, GPU-resident Slug buffers, GPU ray/wall composition, and no GDI/readback path |
+| U17 | Phase 11; shared GPU/fontdue verification | `self-test` and backend integration tests use the same seven fixtures, true GPU readbacks, direct fontdue comparison, adapter diagnostics, and explicit tolerances |
 
 ## Intent audit evidence
 
-- **Pass 1 — extraction:** Reread the complete current user message; recorded the requested repositories, destination path, two graphics APIs, fontdue comparison tests, public-repository constraint, MPL-2.0 license, and both requested planning/template sources as U1–U9.
-- **Pass 2 — traceability:** Mapped every active ledger entry to scope, gates, work items, validation, or a stated source/asset policy. No active entry is left without a planned disposition.
-- **Pass 3 — adversarial omission:** Reread the request after drafting the ledger and checked the qualifiers “familiarize,” “we shall be creating,” “ash/vulkan,” “DirectX,” “correctness checking,” “public repo,” and “mpl-2.0” for weakened or lost meaning. None were omitted.
-- **Known source limitation:** The user’s request does not specify a DirectX generation, interactive-window requirement, CLI command names, target graphics feature level, or exact font fixture. These remain explicit decision gates; D3D12, deterministic offscreen snapshots, and the embedded Caskaydia face are reversible working assumptions grounded in the inspected repositories.
+- **Pass 1 — extraction:** Reread the original request and follow-up feedback; retained U1–U9 and the distinct interactive requirements as U10–U15.
+- **Pass 2 — traceability:** Mapped U10–U15 to the Windows demo feature, CLI wiring, shared camera/compositor, timer-driven presentation, stable root math, FPS HUD, retained scene buffers, high-resolution texture generation, bilinear sampling, backend fixtures, and README/quality checks. No active entry is left without a disposition.
+- **Pass 3 — adversarial omission:** Checked that “open both,” “simple 3d view,” “wall with text being rendered with slug,” “right mouse,” “wasd and stuff,” unfocused repaint, first-frame visibility, clean glyph contours, visible performance telemetry, responsive movement, and non-nearest glyph sampling remain observable requirements rather than being reduced to headless output.
+- **Pass 4 — performance/architecture correction:** Re-read Teamy-Terminal’s surface presenter, Teamy-Studio’s D3D12 swapchain renderer, Slug’s analytic shader ABI, and fontdue’s CPU-only oracle role. The CPU perspective compositor and GDI blit were removed from the demo; fontdue remains test-only.
+- **Pass 5 — verification follow-up:** Re-read Teamy-Studio’s offscreen render-verification notes and renderer seam. Added a shared fixture runner for runtime self-test and cargo backend tests, with direct fontdue comparison of actual GPU readbacks; added a regression assertion for demo metadata offsets measured in quadratic-curve units.
+- **Known source limitation:** The original request did not specify a DirectX generation, target graphics feature level, or exact font fixture; D3D12 and the embedded Caskaydia face remain grounded reversible assumptions. The follow-up closes the interactive-window and `demo` command gates, but does not require one combined window versus two windows; the implementation uses two titled backend windows sharing one camera because each backend can then be clearly identified.
 
 ## Purpose
 
@@ -73,6 +91,9 @@ In scope:
 - correctness tests for the CPU oracle, packed GPU data, Vulkan output, DirectX
   output, and fontdue comparisons where the host backend is available;
 - a CLI/demo workflow suitable for public users and contributors.
+- a Windows-only interactive `demo` command that opens Vulkan and Direct3D 12
+  backend views, projects a Slug-rendered text wall in 3D, and supports camera
+  look/movement input.
 
 Out of scope for the initial implementation unless a decision gate reopens it:
 
@@ -140,9 +161,14 @@ Out of scope for the initial implementation unless a decision gate reopens it:
 - The first DirectX backend will use Direct3D 12 because Studio’s current
   production path and its offscreen harness are D3D12-based. The common API
   must not make D3D12-specific concepts part of the renderer-neutral contract.
-- The first demo will render deterministic offscreen glyph images and emit
-  machine-readable summaries; an interactive window can be layered on after
-  both backends share a proven image contract.
+- The interactive demo will reuse the proven offscreen backend contract to
+  create the wall texture once per backend, then use a small common perspective
+  compositor and native Windows presentation for the two comparison windows.
+  This keeps camera and scene behavior backend-neutral while ensuring both
+  actual Slug GPU paths are initialized and exercised.
+- The first interactive slice uses two windows rather than a single mixed
+  swapchain window: one titled Vulkan and one titled Direct3D 12, with shared
+  camera state and matching wall content.
 - Caskaydia Cove Nerd Font Mono regular is the initial embedded fixture because
   Terminal already embeds it with an OFL-1.1 license and a recorded SHA-256.
 - A separate core crate plus backend crates is preferred over one large binary,
@@ -155,6 +181,8 @@ Out of scope for the initial implementation unless a decision gate reopens it:
 | What is the public demo entrypoint? | CLI with `render`, `compare`, and backend selection is the current direction; exact names are open. | Help output and command roundtrip tests must cover the final surface. |
 | Is DirectX D3D12 or another generation? | D3D12 is the reversible default from Studio. | The acceptance matrix must name the exact Windows feature/runtime requirement. |
 | Offscreen only or interactive window too? | Offscreen first; interactive presentation is a later slice unless needed to demonstrate the backend. | Headless tests must not depend on a window; interactive support gets a separate smoke test if added. |
+| How should both interactive backends be shown? | The follow-up explicitly requests both to open; use two titled windows sharing one camera rather than hiding one backend behind a selector. | Demo startup must initialize both backends, create both windows, and fail with an actionable diagnostic if either backend is unavailable. |
+| What input and scene are required? | A simple wall with backend-rendered Slug text, right-button mouse look, WASD movement, plus useful vertical/escape controls. | Camera state tests cover movement/look math; README documents the controls; the interactive path must render both views. |
 | What is the canonical geometry ABI? | Start from Terminal’s explicit curve records, 16-word glyph metadata, four-word band headers, and packed absolute offsets. | Rust packing tests and shader-side descriptor/layout checks must assert every word and offset. |
 | What does “compare against fontdue” mean? | Compare alpha/coverage images after an explicit coordinate transform, with summary metrics and deterministic fixture output. | Tests need tolerance rules, dimensions, alignment, and reproducible diagnostics documented in fixtures. |
 | What font(s) are supported? | One embedded Caskaydia face first; arbitrary font bytes may be a later library feature. | Correctness tests must include the embedded-font hash and never silently use a system font. |
@@ -173,6 +201,7 @@ export remain separate follow-up decisions.
 | Studio HLSL implementation | `G:\Programming\Repos\Teamy-Studio\crates\teamy_studio_shell\src\windows_panel_shaders.hlsl`, `windows_d3d12_renderer.rs` |
 | Terminal core contract | `G:\Programming\Repos\teamy-terminal\crates\teamy-terminal-font\src\slug.rs`, `tests\slug_contract.rs` |
 | Terminal Vulkan backend | `G:\Programming\Repos\teamy-terminal\crates\teamy-terminal-renderer\src\gpu_slug.rs`, `src\vulkan_offscreen.rs`, `shaders\gpu_slug.wgsl` |
+| Interactive demo | `G:\Programming\Repos\Teamy-Slug\src\interactive_demo.rs`, `src\cli\demo\demo_cli.rs`; winit event-loop shape adapted from `G:\Programming\Repos\teamy-terminal\crates\teamy-terminal-cli\src\interactive.rs` |
 | CLI scaffold | `G:\Programming\Repos\teamy-rust-cli\.github\skills\initialize-from-teamy-rust-cli\SKILL.md`, `check-all.ps1`, `build.rs` |
 
 Useful evidence commands:
@@ -199,6 +228,8 @@ ash/Vulkan offscreen backend ─┐
 Direct3D 12 offscreen backend ┘
         ↓
 CLI/demo presentation, docs, licensing, and quality gate
+        ↓
+interactive two-window camera demo and acceptance
 ```
 
 ## Phases and work items
@@ -577,21 +608,299 @@ rg 'TODO\(template\)|teamy-rust-cli|TeamDman/teamy-rust-cli|APP_HOME_DIR|APP_CAC
 documentation matches the implemented CLI, all advertised supported targets
 have evidence, and no template-only identity remains.
 
+### [x] Phase 7 — Interactive two-backend 3D demo
+
+### [x] 7.1 Wire the `demo` subcommand and shared camera scene
+
+**Completion notes:**
+
+- Added `src/cli/demo/mod.rs` and `src/cli/demo/demo_cli.rs`, plus the
+  Windows-only `demo` feature and `src/interactive_demo.rs`.
+- Startup creates one Vulkan-titled and one Direct3D 12-titled winit window,
+  renders `SLUG` through the existing Vulkan and D3D12 Slug compute renderers,
+  and feeds each result into the same perspective wall scene.
+- Right-button drag updates yaw/pitch; WASD moves in the camera plane;
+  Space/Ctrl move vertically; Escape and window close exit the event loop.
+- Validation passed: `cargo check --features demo`, `cargo run --features demo
+  -- demo --help`, and a bounded `cargo run --features demo --
+  --stop-after-duration 5s demo`. The bounded run reached the expected
+  cancellation diagnostic after the two-backend startup path, rather than a
+  graphics or window construction error.
+
+**Work:**
+
+- Add a dedicated CLI subcommand directory and implementation file following
+  the repository’s teamy-rust-cli module convention.
+- Add a Windows-only demo feature that creates two titled windows, initializes
+  the existing Vulkan and Direct3D 12 Slug renderers, and uses their outputs as
+  the two wall textures.
+- Implement perspective projection for a wall, a shared camera, right-button
+  mouse look, WASD movement, vertical movement, and escape/close handling.
+
+**Validation:**
+
+```powershell
+cargo fmt --all -- --check
+cargo build --features demo
+cargo run --features demo -- demo
+```
+
+**Completion criteria:** `demo` is discoverable in CLI help; on the supported
+Windows host it opens both backend views with visible Slug text on a wall, and
+the camera responds to right-mouse look and WASD movement.
+
+### [x] 7.2 Verify controls, backend startup, and public documentation
+
+**Completion notes:**
+
+- Added host-independent camera/look/movement and text-frame validation tests;
+  `cargo test --quiet` and `cargo test --all-features --quiet` passed.
+- `cargo clippy --all-features -- -D warnings` passed after the interactive
+  module’s intentional bounded-coordinate conversion expectations were scoped.
+- README documents the feature flag, two-window behavior, controls, runtime
+  prerequisites, and the common-scene/backend-text boundary.
+
+**Work:**
+
+- Add unit coverage for camera movement/look and wall projection edge cases
+  without requiring a window or GPU.
+- Keep backend availability failures explicit and preserve the headless test
+  matrix as the correctness proof for the glyph path.
+- Document the feature flag, two-window behavior, controls, and the boundary
+  between backend Slug rasterization and common scene presentation.
+
+**Validation:**
+
+```powershell
+cargo test --quiet
+cargo clippy --all-features -- -D warnings
+./check-all.ps1
+```
+
+**Completion criteria:** Camera logic has host-independent tests, the README
+matches the command and controls, and the existing CPU/fontdue/Vulkan/D3D12
+correctness suites remain green.
+
+### [x] Phase 8 — Interactive repaint and glyph-fidelity follow-up
+
+**Completion notes:**
+
+- Repaint/present now runs for both panes from the fixed demo timer, so an
+  unfocused window does not depend on a focus-sensitive `RedrawRequested`
+  event. This also paints the initial Vulkan frame without requiring a window
+  move or other native invalidation.
+- Stabilized the linear fallback for degenerate quadratic edges at large font
+  coordinates in `src/slug.rs`, WGSL, and HLSL. The band metadata still selects
+  ray direction, while every contour is evaluated to avoid pruning/precision
+  bands.
+- Added demo-sized `L` and `G` cases to both backend-vs-oracle suites and
+  refreshed the checked-in `g` contract hash caused by the corrected CPU
+  coverage samples.
+- Validation passed: `cargo clippy --all-features -- -D warnings`,
+  `cargo test --all-features --quiet`, `./check-all.ps1`, focused Vulkan and
+  DirectX correctness suites, and bounded demo startup. The bounded run
+  reached the expected five-second cancellation diagnostic after startup.
+
+**Work:**
+
+- Ensure both native demo windows are presented on every timer tick, including
+  when neither window has focus.
+- Make straight-edge root classification stable across the CPU, Vulkan, and
+  Direct3D 12 floating-point paths.
+- Add regression coverage for the exact demo-sized contours that exposed the
+  visible striations.
+
+**Validation:**
+
+```powershell
+cargo test --features vulkan --test backend_correctness -- --nocapture
+cargo test --all-features --test directx_correctness -- --nocapture
+cargo test --all-features --quiet
+./check-all.ps1
+```
+
+**Completion criteria:** Both windows repaint without interaction, the first
+Vulkan frame is visible, demo-sized `L`/`G` output is free of the prior
+striation regression on both backends, and the full quality gate remains
+green.
+
+### [x] Phase 9 — Interactive performance, telemetry, and sampling quality
+
+**Completion notes:**
+
+- Added a visible HUD counter showing FPS and total two-window frame time;
+  completed glyph patterns make the counter and controls readable.
+- Cached the projected wall scene per pane and rerender it only after camera
+  movement or resize. Idle timer ticks now restore only the HUD region and
+  present the retained frame.
+- Reused scene, display, and BGRA presentation buffers; computed the camera
+  basis once per scene render rather than recalculating trigonometry and ray
+  normalization for every output pixel.
+- Raised the Slug glyph generation request from 160×192/176px to 320×384/352px
+  and changed the perspective wall sampler from nearest-neighbor byte lookup
+  to bilinear normalized coverage sampling.
+- Validation passed: `cargo clippy --all-features -- -D warnings`,
+  `cargo test --all-features --quiet`, formatting/diff checks, demo feature
+  build, and bounded two-backend demo startup (expected cancellation after the
+  requested duration).
+
+**Work:**
+
+- Add FPS/frametime telemetry to the interactive presentation.
+- Separate static scene projection from HUD composition and reuse allocations.
+- Preserve Slug’s analytic raster output through higher-resolution source
+  textures and smooth wall sampling.
+
+**Validation:**
+
+```powershell
+cargo check --features demo
+cargo clippy --all-features -- -D warnings
+cargo test --all-features --quiet
+cargo run --features demo -- --stop-after-duration 5s demo
+```
+
+**Completion criteria:** The running demo exposes its measured FPS/frame time,
+does not rebuild an unchanged wall every timer tick, responds more smoothly to
+camera movement, and displays smooth Slug coverage rather than nearest-sampled
+source pixels.
+
+### [x] Phase 10 — Native GPU wall presentation
+
+**Completion notes:**
+
+- Re-read the relevant Teamy-Terminal Vulkan surface/swapchain presenter,
+  Teamy-Studio D3D12 swapchain/pipeline implementation, Slug reference vertex
+  and pixel shader contract, and fontdue’s CPU rasterizer/oracle boundary.
+- Added a shared GPU demo data packer that uploads `SLUG` curve records,
+  directional-band words, and glyph metadata once per backend.
+- Added a Vulkan storage-image compute pass and a D3D12 UAV compute pass. Both
+  ray-intersect the wall, evaluate Slug’s analytic coverage from GPU-resident
+  curve/band buffers, and copy the resulting image to a native swapchain.
+- Removed the demo’s CPU perspective rasterizer, CPU bitmap sampling, GDI
+  `StretchDIBits` presentation, and per-glyph offscreen readbacks from the
+  interactive path. The existing offscreen renderers remain the correctness
+  and fixture APIs.
+- The timer-driven event loop remains authoritative for both panes, including
+  unfocused windows and the initial frame; window titles expose measured GPU
+  frame rate and frame time.
+- Validation passed: offline clippy with `-D warnings`, the complete
+  all-features test suite, feature build, and bounded two-window startup.
+
+**Work:**
+
+- Replace the CPU wall/texture/GDI compositor with native Vulkan and D3D12
+  swapchain ownership.
+- Use the Slug curve/band metadata directly in the GPU demo pass rather than
+  sampling an intermediate glyph bitmap.
+- Preserve shared camera pose, resize handling, timer repaint, and backend
+  diagnostics while eliminating CPU/GDI work from the frame path.
+
+**Validation:**
+
+```powershell
+cargo fmt --all -- --check
+cargo clippy --offline --all-features -- -D warnings
+cargo test --offline --all-features -- --nocapture
+cargo build --offline --features demo
+& .\target\debug\teamy-slug.exe --stop-after-duration 5s demo
+```
+
+**Completion criteria:** The demo owns a native GPU presentation path for both
+  backend windows, no interactive frame calls GDI or reads back a glyph/image
+  buffer, the Slug curve/band data is evaluated in the demo shader, and the
+  existing CPU/fontdue/backend correctness gates remain green.
+
+### [x] Phase 11 — Shared GPU/fontdue self-test
+
+**Completion notes:**
+
+- Added `src/gpu_verification.rs` with one fixture table shared by the Vulkan
+  and DirectX integration tests and the runtime `self-test` command.
+- Added a separate fontdue frame renderer using the embedded bytes and an
+  explicit inverse coordinate transform. It does not call Slug coverage or
+  reuse GPU packing, so it remains an independent oracle.
+- Upgraded backend correctness checks from GPU-vs-CPU-only to GPU-vs-CPU plus
+  direct GPU-vs-fontdue comparisons. The report records max/mean delta,
+  mismatched pixels, dimensions, resolved glyph, and adapter name.
+- Fixed the demo `SLUG` packer so metadata `curve_start` advances by quadratic
+  curves rather than the two-`vec4` GPU record count, and rebased each packed
+  band header’s descending/ascending list offsets into the global band buffer.
+  Regression assertions now validate both ABI boundaries and every referenced
+  curve index.
+- Added `self-test`, defaulting to both backends, with per-backend selection
+  and JSON/text output through the normal CLI output layer.
+
+**Validation:**
+
+```powershell
+cargo test --offline --all-features -- --nocapture
+cargo run --offline --features demo -- self-test --backend vulkan
+cargo run --offline --features demo -- self-test --backend directx
+```
+
+Both runtime suites passed on the current NVIDIA GeForce RTX 4090 host. The
+shared fontdue policy is mean delta `<= 0.06`, with at most `10%` of pixels
+over a `0.20` coverage delta; the current suites are below both limits.
+
+### [x] Phase 12 — GPU demo capture and visual diagnosis
+
+**Completion notes:**
+
+- Added `demo --capture-dir` and `--capture-frames`; each requested frame is
+  rendered by both native GPU swapchains and read back from the demo’s actual
+  offscreen output image before presentation.
+- Added canonical RGBA8 conversion, a small dependency-free PNG encoder,
+  backend-to-backend comparison metrics, amplified diff images, side-by-side
+  images, and JSON reports.
+- Used the capture output to identify the remaining shared defect: the wall
+  shader was passing world-units-per-font-unit as the coverage scale. The demo
+  now derives pixels-per-font-unit from the projected wall pixel footprint in
+  both WGSL and HLSL.
+- Stabilized startup geometry by keeping each backend on its established
+  swapchain extent until Windows reports the requested initial client size;
+  transient DPI/setup sizes are no longer treated as real user resizes.
+- Fixed the D3D12 `ResizeBuffers` invalid-call failure: temporary transition
+  barriers cloned their resources into nested `ManuallyDrop` fields but never
+  released those COM references. Every recorded barrier now releases its
+  temporary resource reference immediately, and resize additionally replaces
+  the command list/allocator and drops all back-buffer handles in
+  Teamy-Studio's proven lifetime order. HRESULT diagnostics remain attached to
+  any future resize failure.
+
+**Validation:**
+
+```powershell
+cargo build --offline --features demo
+& .\target\debug\teamy-slug.exe --stop-after-duration 5s demo `
+  --capture-dir artifacts/demo-capture --capture-frames 1
+```
+
+The generated capture showed readable `SLUG` glyphs, Vulkan/DirectX maximum
+channel delta `1`, and only two differing pixels in the 800x600 frame.
+An automated HWND smoke check then resized the DirectX window four times by one
+pixel; all four `ResizeBuffers` calls completed and the demo remained live until
+the bounded cancellation fired.
+
 ## Acceptance matrix
 
 | Target/dialect | Support status | Required validation | Evidence |
 | --- | --- | --- | --- |
 | CPU geometry/oracle | supported on all hosts | unit + integration tests | `cargo test --quiet` passed |
 | fontdue comparison | supported on all hosts | deterministic embedded-font image comparison | `cargo test --test fontdue_comparison -- --nocapture` passed |
-| ash/Vulkan | supported when loader/device/format are available | compile + smoke + backend correctness; typed skip otherwise | RTX 4090 smoke/correctness passed |
-| Direct3D 12 | provisionally supported on Windows with a compatible runtime | compile + offscreen smoke + backend correctness | RTX 4090 smoke/correctness passed |
-| Interactive window presentation | not yet committed | separate decision gate and smoke test if added | intentionally out of scope |
+| ash/Vulkan | supported when loader/device/format are available | compile + smoke + GPU/fontdue self-test; typed skip otherwise | RTX 4090 smoke/correctness/self-test passed |
+| Direct3D 12 | provisionally supported on Windows with a compatible runtime | compile + offscreen smoke + GPU/fontdue self-test | RTX 4090 smoke/correctness/self-test passed |
+| Interactive window presentation | supported through the Windows `demo` command | feature build + command help + bounded runtime smoke + camera tests + timer-driven repaint + native GPU swapchains | Phase 7–10 evidence above |
+| Windows interactive demo | supported on Windows with `--features demo`, Vulkan loader/device, and D3D12/FXC prerequisites | build + camera unit tests + bounded runtime smoke + demo-sized backend correctness + GPU curve/band wall pass + self-test | passed on the current Windows host; Phase 10–11 validation passed |
 
 ## Overall completion criteria
 
 - Every active user-guidance ID has evidence in this plan and the repository.
 - The public contract and README agree on supported backends, prerequisites,
   commands, image format, tolerances, and fallback behavior.
+- The `demo` subcommand opens both backend views, evaluates Slug-rendered text
+  directly from GPU curve/band buffers on a perspective wall, and documents
+  right-mouse/WASD camera controls.
 - Both graphics backends consume the same deterministic font/curve/band data and
   have backend-specific offscreen readback proof.
 - The all-curves CPU oracle remains independent of band packing and GPU output.
@@ -613,3 +922,8 @@ have evidence, and no template-only identity remains.
 | Studio history is copied without preserving known limitations | Provenance notes distinguish reference algorithm, Studio adaptations, and Terminal extraction | Phase 2.1 and Phase 5.2 |
 | Public repo violates bundled asset terms | Keep MPL, Slug, and OFL notices separate and visible | Phase 2.1 and Phase 6.2 |
 | Template identity leaks into the new project | Repo-wide marker search before feature work and at release checkpoint | Phase 1.1 and Phase 6.2 |
+| Interactive demo masks backend differences | Each window is initialized by its named existing backend renderer; startup fails if either is unavailable, while headless correctness remains the authoritative pixel proof | Phase 7.1 and acceptance matrix |
+| Window/input code destabilizes headless correctness | Keep the scene/compositor and presenter behind the new demo feature; retain independent camera unit tests and run the existing full quality gate | Phase 7.2 |
+| Degenerate quadratic edges cross the linear/quadratic threshold per row | Use a separate design-coordinate linearity tolerance and keep `L`/`G` demo-sized backend fixtures | Phase 8 |
+| CPU wall projection rebuilds too much work per idle frame | Retain per-pane scene/frame buffers and invalidate only for camera or size changes | Phase 9 |
+| Interactive demo falls back to CPU raster/GDI presentation | Keep GPU-resident curve/band buffers and assert the demo path contains no GDI/readback presentation API | Phase 10 |

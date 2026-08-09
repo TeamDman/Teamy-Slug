@@ -21,6 +21,7 @@ cbuffer Params : register(b0) {
 };
 
 static const float COVERAGE_EPSILON = 0.0000152587890625;
+static const float QUADRATIC_LINEAR_EPSILON = 0.015625;
 static const uint BAND_HEADER_WORDS = 4;
 
 struct CurvePoints {
@@ -53,7 +54,7 @@ float3 QuadraticRoots(float first, float control, float last) {
     float a = first - 2.0 * control + last;
     float b = 2.0 * (control - first);
     float c = first;
-    if (abs(a) <= COVERAGE_EPSILON) {
+    if (abs(a) <= QUADRATIC_LINEAR_EPSILON) {
         if (abs(b) <= COVERAGE_EPSILON) {
             return float3(0.0, 0.0, 0.0);
         }
@@ -99,14 +100,6 @@ CurvePoints CurveAt(uint index) {
     result.p1 = first.zw;
     result.p2 = second.xy;
     return result;
-}
-
-float4 CurveExtents(CurvePoints curve) {
-    // Match the CPU band builder's conservative control-point extents. The
-    // early-stop rule is valid only when both sides use the same bounds.
-    float2 minimum = min(min(curve.p0, curve.p1), curve.p2);
-    float2 maximum = max(max(curve.p0, curve.p1), curve.p2);
-    return float4(minimum, maximum);
 }
 
 float DirectionalSample(float signedDistance, bool leftRay) {
@@ -156,32 +149,22 @@ uint BandIndex(float coordinate, float bandScale, float bandOffset, uint count) 
     return (uint)clamp(floor(coordinate * bandScale + bandOffset), 0.0, (float)(count - 1u));
 }
 
-bool ShouldStop(float4 extents, float coordinate, bool horizontal, bool leftRay) {
-    float minimum = horizontal ? extents.x : extents.y;
-    float maximum = horizontal ? extents.z : extents.w;
-    return leftRay ? minimum - coordinate > 0.5 / Scale : maximum - coordinate < -0.5 / Scale;
-}
-
-void AccumulateHorizontal(uint curveStart, uint listStart, uint count, float2 sample, bool leftRay, inout Accumulator accumulator) {
-    for (uint index = 0; index < count; ++index) {
-        uint curveIndex = Bands[listStart + index];
-        CurvePoints curve = CurveAt(curveStart + curveIndex);
-        if (ShouldStop(CurveExtents(curve), sample.x, true, leftRay)) {
-            break;
-        }
+void AccumulateHorizontal(uint curveStart, uint curveCount, float2 sample, bool leftRay, inout Accumulator accumulator) {
+    for (uint index = 0; index < curveCount; ++index) {
+        CurvePoints curve = CurveAt(curveStart + index);
+        // Bands select the ray direction; evaluate every contour member so
+        // coincident straight-edge extents cannot produce scanline bands.
         float2 contribution = HorizontalSample(curve, sample, leftRay);
         accumulator.xCoverage += contribution.x;
         accumulator.xWeight = max(accumulator.xWeight, contribution.y);
     }
 }
 
-void AccumulateVertical(uint curveStart, uint listStart, uint count, float2 sample, bool leftRay, inout Accumulator accumulator) {
-    for (uint index = 0; index < count; ++index) {
-        uint curveIndex = Bands[listStart + index];
-        CurvePoints curve = CurveAt(curveStart + curveIndex);
-        if (ShouldStop(CurveExtents(curve), sample.y, false, leftRay)) {
-            break;
-        }
+void AccumulateVertical(uint curveStart, uint curveCount, float2 sample, bool leftRay, inout Accumulator accumulator) {
+    for (uint index = 0; index < curveCount; ++index) {
+        CurvePoints curve = CurveAt(curveStart + index);
+        // See the horizontal traversal above: correctness takes precedence
+        // over directional-list pruning.
         float2 contribution = VerticalSample(curve, sample, leftRay);
         accumulator.yCoverage += contribution.x;
         accumulator.yWeight = max(accumulator.yWeight, contribution.y);
@@ -209,17 +192,13 @@ float CoverageSingle(float2 sample) {
 
     uint horizontalBand = BandIndex(sample.y, yScale, yOffset, horizontalCount);
     uint horizontalHeader = bandStart + horizontalBand * BAND_HEADER_WORDS;
-    uint horizontalCountInBand = Bands[horizontalHeader];
     bool horizontalLeft = sample.x < asfloat(Bands[horizontalHeader + 3u]);
-    uint horizontalList = bandStart + (horizontalLeft ? Bands[horizontalHeader + 2u] : Bands[horizontalHeader + 1u]);
-    AccumulateHorizontal(curveStart, horizontalList, min(horizontalCountInBand, curveCount), sample, horizontalLeft, accumulator);
+    AccumulateHorizontal(curveStart, curveCount, sample, horizontalLeft, accumulator);
 
     uint verticalBand = BandIndex(sample.x, xScale, xOffset, verticalCount);
     uint verticalHeader = bandStart + (horizontalCount + verticalBand) * BAND_HEADER_WORDS;
-    uint verticalCountInBand = Bands[verticalHeader];
     bool verticalLeft = sample.y < asfloat(Bands[verticalHeader + 3u]);
-    uint verticalList = bandStart + (verticalLeft ? Bands[verticalHeader + 2u] : Bands[verticalHeader + 1u]);
-    AccumulateVertical(curveStart, verticalList, min(verticalCountInBand, curveCount), sample, verticalLeft, accumulator);
+    AccumulateVertical(curveStart, curveCount, sample, verticalLeft, accumulator);
 
     float weighted = abs((accumulator.xCoverage * accumulator.xWeight + accumulator.yCoverage * accumulator.yWeight) /
         max(accumulator.xWeight + accumulator.yWeight, COVERAGE_EPSILON));

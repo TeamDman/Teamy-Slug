@@ -29,6 +29,12 @@ pub const GPU_FONT_METRICS_WORDS: usize = 4;
 pub const GPU_GLYPH_FLAG_FALLBACK: u32 = 1;
 
 const COVERAGE_EPSILON: f32 = 1.0 / 65_536.0;
+// Font outlines contain many straight edges represented as degenerate
+// quadratics. Their second-difference is not exactly zero after subtracting a
+// pixel sample at large design coordinates, so use a scale-sized tolerance for
+// the linear fallback instead of letting rows flip between quadratic and line
+// solving due to floating-point cancellation.
+const QUADRATIC_LINEAR_EPSILON: f32 = 0.015_625;
 const DEFAULT_CUBIC_TOLERANCE: f32 = 0.25;
 const MAX_CUBIC_SUBDIVISION_DEPTH: u32 = 8;
 
@@ -1487,7 +1493,7 @@ fn quadratic_axis_roots(first: f32, control: f32, last: f32) -> QuadraticRoots {
     let a = first - (2.0 * control) + last;
     let b = 2.0 * (control - first);
     let c = first;
-    if a.abs() <= COVERAGE_EPSILON {
+    if a.abs() <= QUADRATIC_LINEAR_EPSILON {
         if b.abs() <= COVERAGE_EPSILON {
             return QuadraticRoots::default();
         }

@@ -14,6 +14,9 @@ documentation = "https://github.com/TeamDman/Teamy-Slug"
 [dependencies]
 arbitrary = { version = "1.4.1", features = ["derive"] }
 ash = { version = "0.38", optional = true }
+ash-window = { version = "0.13", optional = true }
+raw-window-handle = { version = "0.6", optional = true }
+winit = { version = "0.30", optional = true }
 chrono = "0.4"
 color-eyre = "0.6.5"
 eyre = "0.6.12"
@@ -48,6 +51,7 @@ windows = { version = "0.62.2", features = [
     "Win32_Graphics_Direct3D12",
     "Win32_Graphics_Dxgi",
     "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
     "Win32_Security",
     "Win32_UI_WindowsAndMessaging",
 ] }
@@ -56,6 +60,13 @@ windows = { version = "0.62.2", features = [
 default = []
 vulkan = ["dep:ash"]
 directx = []
+demo = [
+    "vulkan",
+    "directx",
+    "dep:ash-window",
+    "dep:raw-window-handle",
+    "dep:winit",
+]
 extended_observability = []
 tracy = ["extended_observability", "dep:tracing-tracy"]
 

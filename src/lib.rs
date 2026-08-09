@@ -5,6 +5,11 @@ pub mod cli;
 pub mod demo;
 #[cfg(all(feature = "directx", windows))]
 pub mod directx_slug;
+#[cfg(all(feature = "demo", windows))]
+pub mod gpu_demo;
+pub mod gpu_verification;
+#[cfg(all(feature = "demo", windows))]
+pub mod interactive_demo;
 pub mod logging_init;
 pub mod paths;
 /// Renderer-neutral Slug outline, band, packing, and coverage contract.

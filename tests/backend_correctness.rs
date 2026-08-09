@@ -3,6 +3,8 @@
 use teamy_slug::demo::DemoFrame;
 use teamy_slug::demo::compare_frames;
 use teamy_slug::demo::render_cpu;
+use teamy_slug::gpu_verification::GPU_VERIFICATION_FIXTURES;
+use teamy_slug::gpu_verification::verify_gpu_frame;
 use teamy_slug::vulkan_slug::VulkanSlugRenderRequest;
 use teamy_slug::vulkan_slug::VulkanSlugRenderer;
 
@@ -12,18 +14,18 @@ fn vulkan_slug_matches_the_cpu_oracle_for_representative_glyphs() {
         eprintln!("Vulkan unavailable; backend correctness skipped");
         return;
     };
-    for character in ['g', '/', 'b', 'r', '6'] {
+    for fixture in GPU_VERIFICATION_FIXTURES {
         let request = VulkanSlugRenderRequest {
-            character,
-            width: 128,
-            height: 128,
-            font_size_pixels: 128.0,
+            character: fixture.character,
+            width: fixture.width,
+            height: fixture.height,
+            font_size_pixels: fixture.font_size_pixels,
         };
         let result = renderer
             .render(request)
             .expect("available Vulkan device should render the correctness fixture");
         let expected = render_cpu(
-            character,
+            fixture.character,
             request.width,
             request.height,
             request.font_size_pixels,
@@ -38,7 +40,16 @@ fn vulkan_slug_matches_the_cpu_oracle_for_representative_glyphs() {
         assert!(
             summary.mean_delta <= 0.01
                 && summary.mismatched_pixels.saturating_mul(100) <= summary.pixels,
-            "{character:?}: Vulkan/CPU comparison failed: {summary:?}"
+            "{:?}: Vulkan/CPU comparison failed: {summary:?}",
+            fixture.character
+        );
+        let verification = verify_gpu_frame(*fixture, &actual)
+            .expect("fontdue oracle should render the correctness fixture");
+        assert_eq!(verification.resolved_character, result.resolved_character);
+        assert!(
+            verification.passed,
+            "{:?}: Vulkan/fontdue comparison failed: {:?}",
+            fixture.character, verification.summary
         );
     }
 }

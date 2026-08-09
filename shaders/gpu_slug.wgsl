@@ -1,11 +1,14 @@
 // Repository-owned compute shader for the rust-gpu-slug renderer.
 // Descriptor ABI is frozen by gpu_slug.rs and validated by build.rs through Naga.
+// Bands select ray directions; the traversal remains unpruned so every
+// contour is evaluated consistently across backend floating-point paths.
 
 const CELL_WORDS: u32 = 12u;
 const MAX_COMBINING_GLYPHS: u32 = 4u;
 const GLYPH_WORDS: u32 = 16u;
 const BAND_HEADER_WORDS: u32 = 4u;
 const COVERAGE_EPSILON: f32 = 0.0000152587890625;
+const QUADRATIC_LINEAR_EPSILON: f32 = 0.015625;
 
 struct U32Buffer {
     words: array<u32>,
@@ -57,7 +60,7 @@ fn quadratic_roots(first: f32, control: f32, last: f32) -> vec3<f32> {
     let a = first - 2.0 * control + last;
     let b = 2.0 * (control - first);
     let c = first;
-    if (abs(a) <= COVERAGE_EPSILON) {
+    if (abs(a) <= QUADRATIC_LINEAR_EPSILON) {
         if (abs(b) <= COVERAGE_EPSILON) {
             return vec3<f32>(0.0, 0.0, 0.0);
         }
@@ -102,14 +105,6 @@ fn curve_points(curve_index: u32) -> mat3x2<f32> {
     let first = curves.records[curve_index * 2u];
     let second = curves.records[curve_index * 2u + 1u];
     return mat3x2<f32>(first.xy, first.zw, second.xy);
-}
-
-fn curve_extents(points: mat3x2<f32>) -> vec4<f32> {
-    // Match the CPU band builder's conservative control-point extents. The
-    // early-stop rule is valid only when both sides use the same bounds.
-    let minimum = min(min(points[0], points[1]), points[2]);
-    let maximum = max(max(points[0], points[1]), points[2]);
-    return vec4<f32>(minimum, maximum);
 }
 
 fn directional_sample(signed_distance: f32, left_ray: bool) -> f32 {
@@ -167,15 +162,6 @@ fn band_index(coordinate: f32, scale: f32, offset: f32, count: u32) -> u32 {
     return u32(clamp(floor(coordinate * scale + offset), 0.0, f32(count - 1u)));
 }
 
-fn should_stop(extents: vec4<f32>, coordinate: f32, scale: f32, horizontal: bool, left_ray: bool) -> bool {
-    let minimum = select(extents.y, extents.x, horizontal);
-    let maximum = select(extents.w, extents.z, horizontal);
-    if (left_ray) {
-        return (minimum - coordinate) * scale > 0.5;
-    }
-    return (maximum - coordinate) * scale < -0.5;
-}
-
 fn coverage_single(glyph_base: u32, sample: vec2<f32>, scale: f32) -> f32 {
     let curve_start = glyphs.words[glyph_base];
     let curve_count = glyphs.words[glyph_base + 1u];
@@ -192,54 +178,31 @@ fn coverage_single(glyph_base: u32, sample: vec2<f32>, scale: f32) -> f32 {
 
     let horizontal_band = band_index(sample.y, y_scale, y_offset, horizontal_count);
     let horizontal_header = band_start + horizontal_band * BAND_HEADER_WORDS;
-    let horizontal_curve_count = bands.words[horizontal_header];
     let horizontal_split = bitcast<f32>(bands.words[horizontal_header + 3u]);
     let horizontal_left = sample.x < horizontal_split;
-    let horizontal_list = band_start + select(
-        bands.words[horizontal_header + 1u],
-        bands.words[horizontal_header + 2u],
-        horizontal_left,
-    );
     var x_coverage = 0.0;
     var x_weight = 0.0;
     var index = 0u;
-    while (index < horizontal_curve_count) {
-        let local_curve = bands.words[horizontal_list + index];
-        if (local_curve >= curve_count) {
-            break;
-        }
-        let points = curve_points(curve_start + local_curve);
-        if (should_stop(curve_extents(points), sample.x, scale, true, horizontal_left)) {
-            break;
-        }
+    while (index < curve_count) {
+        let points = curve_points(curve_start + index);
+        // Bands select the ray direction; evaluate every contour member so
+        // coincident straight-edge extents cannot produce scanline bands.
         let contribution = horizontal_sample(points, sample, scale, horizontal_left);
         x_coverage = x_coverage + contribution.x;
         x_weight = max(x_weight, contribution.y);
         index = index + 1u;
     }
-
     let vertical_band = band_index(sample.x, x_scale, x_offset, vertical_count);
     let vertical_header = band_start + (horizontal_count + vertical_band) * BAND_HEADER_WORDS;
-    let vertical_curve_count = bands.words[vertical_header];
     let vertical_split = bitcast<f32>(bands.words[vertical_header + 3u]);
     let vertical_left = sample.y < vertical_split;
-    let vertical_list = band_start + select(
-        bands.words[vertical_header + 1u],
-        bands.words[vertical_header + 2u],
-        vertical_left,
-    );
     var y_coverage = 0.0;
     var y_weight = 0.0;
     index = 0u;
-    while (index < vertical_curve_count) {
-        let local_curve = bands.words[vertical_list + index];
-        if (local_curve >= curve_count) {
-            break;
-        }
-        let points = curve_points(curve_start + local_curve);
-        if (should_stop(curve_extents(points), sample.y, scale, false, vertical_left)) {
-            break;
-        }
+    while (index < curve_count) {
+        let points = curve_points(curve_start + index);
+        // See the horizontal traversal above: correctness takes precedence
+        // over directional-list pruning.
         let contribution = vertical_sample(points, sample, scale, vertical_left);
         y_coverage = y_coverage + contribution.x;
         y_weight = max(y_weight, contribution.y);
