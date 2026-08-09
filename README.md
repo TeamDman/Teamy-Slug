@@ -1,5 +1,7 @@
 # Teamy-Slug
 
+https://github.com/user-attachments/assets/d01dc907-b012-4983-8791-0fda7e196815
+
 Teamy-Slug is a public Rust demonstration of Slug-style analytic font
 rendering. It drives one deterministic outline/data contract through an
 independent CPU oracle, an ash/Vulkan compute backend, and a Direct3D 12
